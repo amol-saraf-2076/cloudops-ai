@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Multi-cloud FinOps • CloudOps Lab</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;--bg:#07111e;--card:#0e1e30;--muted:#adc0d1;--ink:#eff8fc;--mint:#64edcd;--line:#26394c;--blue:#7eb7ff;--gold:#ffc980}
+body{margin:0;background:radial-gradient(ellipse at 85% 0,#10303b 0,transparent 36%),var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{width:min(1190px,93%);margin:auto;padding-bottom:52px}
+header,.row,.tools,.tabs,.legend,.stats,.lead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row,.lead{justify-content:space-between}header{padding:20px 0;border-bottom:1px solid var(--line)}a{color:var(--mint);text-decoration:none}a:hover{text-decoration:underline}
+small,.sub,p{color:var(--muted)}small,.sub{font-size:13px}p{margin:6px 0 14px}button,select,input{font:inherit;color:inherit;max-width:100%}button,select,input[type=number]{border-radius:9px;border:1px solid #375069;background:#12273b;padding:9px 13px;font-size:14px}button,select,summary{cursor:pointer}button:hover:enabled,button[aria-pressed=true]{background:#194044;color:var(--mint);border-color:var(--mint)}button:disabled{opacity:.4;cursor:default}button.primary{background:var(--mint);border-color:var(--mint);color:#08251e;font-weight:700}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+h1,h2,h3{line-height:1.2;margin:0;letter-spacing:-.035em}h1{font-size:clamp(31px,4.1vw,52px)}h2{font-size:21px}h3{font-size:16px}.kicker{font:12px ui-monospace,monospace;letter-spacing:1.4px;text-transform:uppercase;color:var(--mint);margin:0 0 11px}
+.lead{padding:34px 0 12px}.stats,.pair{display:grid;gap:15px;align-items:stretch}.stats{grid-template-columns:repeat(4,1fr);margin:16px 0}.pair{grid-template-columns:minmax(0,1.9fr) minmax(300px,1fr);margin-bottom:15px}
+article,details{min-width:0;border:1px solid var(--line);border-radius:17px;background:var(--card);padding:22px}
+.stats article{padding:18px 20px}.metric{display:block;font-size:clamp(22px,2.2vw,31px);letter-spacing:-.04em;margin:5px 0 1px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#mode{color:var(--mint);font-size:13px}#err{color:var(--gold);margin:6px 0}#err:empty{display:none}#period{color:var(--muted);font-size:14px}
+.legend{font-size:13px;margin-top:18px;gap:14px}.legend span{display:flex;align-items:center;gap:6px}.dot{display:inline-block;width:9px;height:9px;border-radius:3px}.tabs{gap:5px}.tabs button{padding:6px 10px}
+svg{display:block;width:100%;overflow:visible}#graph{position:relative;margin:13px 0 8px}#chart{touch-action:pan-y;cursor:crosshair}#day{font:13px/1.65 ui-monospace,monospace;min-height:45px;padding:11px;color:var(--ink);background:#091624;border-radius:9px}
+input[type=range]{accent-color:var(--mint);width:100%;margin:10px 0}label{display:block;font-size:14px;margin:14px 0 6px}#target,#limit{width:100%}output{color:var(--mint);font-weight:bold}#scenario{background:#103431;border-radius:11px;padding:15px;margin-top:16px}#scenario b{color:var(--mint)}.warn{color:var(--gold)}.good{color:var(--mint)}
+.track{height:7px;background:#1d3348;border-radius:8px;overflow:hidden}.track div{height:100%;border-radius:8px}.service,.event,.split{border-top:1px solid var(--line);padding:13px 0}.service:first-child,.split:first-child{border:0}.service strong,.event{overflow-wrap:anywhere}.service .row{margin-bottom:7px}
+.event button{font-size:13px;padding:5px 9px}#basis{margin-top:16px}details{margin-bottom:14px}summary{color:var(--mint);font-weight:600}code{color:var(--mint);overflow-wrap:anywhere}
+@media(max-width:880px){.stats{grid-template-columns:repeat(2,1fr)}.pair{grid-template-columns:1fr}.lead{padding-top:26px}}
+@media(max-width:500px){article,details,.stats article{padding:14px}.stats,.pair{gap:9px}.tools{gap:6px}button{padding:8px 10px}.legend{gap:9px}small,.sub{font-size:12px}.metric{font-size:21px}.row{gap:7px}#day{font-size:12px}.service strong{max-width:100%}header{gap:5px}}
+</style>
+</head>
+<body>
+<main>
+<header><a href="index.html">← CloudOps Lab</a><span class="sub">Amol Saraf &nbsp; / &nbsp; FinOps</span></header>
+<div class="lead"><div><div class="kicker">AWS &nbsp; / &nbsp; Azure &nbsp; / &nbsp; GCP</div><h1>Multi-cloud cost explorer</h1><p>Trace a cost spike and model the next seven days.</p></div>
+<div class="tools"><button id="reset">Reset demo</button><button id="download">Export report ↓</button><button id="upload" class="primary">Import CSV ↑</button><input hidden type="file" accept=".csv,text/csv" id="file"></div></div>
+<details><summary>Bring your own daily spend CSV</summary>
+<p>Use the exact header below and 14–366 consecutive UTC dates. Each row is a nonnegative daily cost in USD. Repeat a date for different services. Duplicate rows are added. Include zero-cost dates explicitly. Missing services on a recorded day count as zero.</p>
+<code>date,provider,service,cost_usd<br>2026-02-01,AWS,EC2,104.30<br>2026-02-01,Azure,Storage,42.50<br>2026-02-01,GCP,BigQuery,18.20</code>
+<p>Use AWS, Azure or GCP. Files stay in this browser tab. No cloud login is required. Use anonymized data only. Maximum 2 MB or 30,000 rows.</p>
+<button id="sample">Download sample CSV ↓</button></details>
+<div id="err" role="alert"></div>
+<div class="row"><div><span id="mode"></span> &nbsp; <span id="period"></span></div>
+<div class="tabs" id="windows" aria-label="Reporting period"><button data-days="14">14 days</button><button data-days="28">28 days</button><button data-days="42">42 days</button></div></div>
+<div class="stats" id="metrics"></div>
+<div class="pair">
+<article><div class="row"><h2>Daily spend</h2><small>USD · stacked by provider</small></div>
+<div class="legend" id="legend"></div><div id="graph"><svg id="chart" role="img" aria-label="Stacked daily provider costs with projected total for seven days"></svg></div>
+<div class="row"><label for="scrub">Inspect a day</label><small>Drag across the chart or use the slider</small></div>
+<input type="range" id="scrub" min="0" value="0"><div id="day" aria-live="polite"></div></article>
+<article><h2>What if spend changes?</h2><p class="sub">Model one provider or all three. Baseline figures stay unchanged.</p>
+<label for="target">Provider</label><select id="target"><option value="All">All providers</option><option>AWS</option><option>Azure</option><option>GCP</option></select>
+<div class="row"><label for="cut">Modeled reduction</label><output for="cut" id="pct"></output></div>
+<input id="cut" type="range" min="0" max="50" step="1" value="12">
+<label for="limit">Seven-day budget in USD</label><input id="limit" type="number" min="0" max="1000000000000" step="0.01" value="2400">
+<div id="scenario" aria-live="polite"></div></article>
+</div>
+<div class="pair"><article><div class="row"><h2>Service breakdown</h2><select id="filter" aria-label="Filter services by provider"><option value="All">All providers</option><option>AWS</option><option>Azure</option><option>GCP</option></select></div><p class="sub">Top six by cost. Bars show share of selected spend.</p><div id="services"></div></article>
+<article><h2>Provider mix</h2><div id="mix"></div><h2>Spike review</h2><div id="alerts"></div></article></div>
+<details id="basis"><summary>Forecast, detection rules and limitations</summary>
+<p>Each provider’s weekly totals are fit with a straight line by ordinary least squares over the selected complete weeks. The next weekly result is floored at zero and divided equally across seven days. This simple trend can be distorted by outliers, particularly with only two weeks. It does not model seasonality or commitment discounts.</p>
+<p>A spike is a daily total above the median of the preceding seven days by more than the largest of $5, 20% of that median and three scaled median absolute deviations (scale 1.4826). The first seven displayed days are warm-up. The provider named has the largest increase over its own prior seven-day median. It is a lead for review, not proof of cause.</p>
+<p>The scenario applies the slider reduction to the chosen forecast. These are hypothetical changes. Review usage, commitments and reliability requirements before acting. The CSV export contains the selected history and the seven-day projection with your scenario applied. Calculations use unrounded values and displays are rounded to cents.</p></details>
+</main>
+<script>
+'use strict'
+const providers=['AWS','Azure','GCP'],colors=['#ffc47c','#78afff','#65e4c7'],D=86400000
+const $=s=>document.getElementById(s),sum=a=>a.reduce((t,x)=>t+x,0),day=t=>new Date(t).toISOString().slice(0,10)
+const fmt=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}),usd=n=>fmt.format(n)
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const median=a=>[...a].sort((a,b)=>a-b)[Math.floor(a.length/2)]
+function sample(){
+ let rows=['date,provider,service,cost_usd'],today=Math.floor(Date.now()/D)*D
+ let services=[['EC2','S3','RDS'],['Virtual Machines','Blob Storage','Azure SQL'],['Compute Engine','BigQuery','Cloud Storage']]
+ let base=[[79,23,41],[54,15,42],[34,24,15]]
+ for(let i=0;i<42;i++)providers.forEach((p,j)=>services[j].forEach((s,k)=>{
+ let x=base[j][k]*(.91+.004*i+.07*Math.sin(i*1.07+j)+.04*Math.cos(i*2.4+k))+(i===38&&j===0&&k===0?161:0)+(i===26&&j===2&&k===1?121:0)
+ rows.push([day(today-(42-i)*D),p,s,x.toFixed(2)].join(','))
+ }))
+ return rows.join('\n')
+}
+function parseCSV(text){
+ const lines=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/),dates=new Map()
+ if(lines.shift().trim()!=='date,provider,service,cost_usd')throw Error('Expected date,provider,service,cost_usd as the first row.')
+ if(lines.length>30000)throw Error('Limit the file to 30,000 data rows.')
+ lines.forEach((l,i)=>{
+ let fields=l.match(/(?:^|,)(?:"(?:[^"]|"")*"|[^",]*)(?=,|$)/g)
+ if(!fields||fields.length!==4||fields.join('')!==l)throw Error('Check the four CSV fields at row '+(i+2)+'.')
+ let [d,p,s,v]=fields.map((a,k)=>a.slice(k?1:0).trim().replace(/^"(.*)"$/,'$1').replace(/""/g,'"'))
+ let t=Date.parse(d+'T00:00:00Z'),j=providers.indexOf(p)
+ if(!/^\d{4}-\d\d-\d\d$/.test(d)||!Number.isFinite(t)||day(t)!==d||d>'9999-12-24'||j<0||!s||s.length>90||!/^\d+(\.\d{1,6})?$/.test(v)||Number(v)>1e8)throw Error('Check date, provider, service or USD cost on row '+(i+2)+'.')
+ if(!dates.has(t))dates.set(t,{t,a:[0,0,0],items:[]})
+ let r=dates.get(t);r.a[j]+=Number(v);r.items.push({p,s,x:Number(v)})
+ })
+ let rows=[...dates.values()].sort((a,b)=>a.t-b.t)
+ if(rows.length<14||rows.length>366||rows.some((r,i)=>r.t!==rows[0].t+i*D))throw Error('Provide 14–366 consecutive dates, including zero-spend days.')
+ return rows
+}
+function forecast(a){
+ const n=a.length/7,mid=(n-1)/2
+ return providers.map((_,j)=>{
+ const weeks=Array.from({length:n},(_,i)=>sum(a.slice(7*i,7*i+7).map(r=>r.a[j])))
+ const slope=sum(weeks.map((w,i)=>(i-mid)*w))/sum(weeks.map((_,i)=>(i-mid)**2))
+ return Math.max(0,sum(weeks)/n+slope*(n-mid))
+ })
+}
+function detect(a){
+ let flags=[]
+ for(let i=7;i<a.length;i++){
+ let prev=a.slice(i-7,i),xs=prev.map(r=>sum(r.a)),base=median(xs),mad=median(xs.map(x=>Math.abs(x-base))),jump=sum(a[i].a)-base
+ if(jump>Math.max(5,base*.2,4.4478*mad)){
+ let delta=a[i].a.map((x,j)=>x-median(prev.map(r=>r.a[j])))
+ flags.push({i,jump,p:providers[delta.indexOf(Math.max(...delta))]})
+ }}
+ return flags.sort((a,b)=>b.jump-a.jump)
+}
+let all,days=28,rows,pred,flags,series,scenario,imported=false,layout
+function render(){
+ rows=all.slice(-days);pred=forecast(rows);flags=detect(rows)
+ series=rows.concat(Array.from({length:7},(_,i)=>({t:rows.at(-1).t+(i+1)*D,a:pred.map(x=>x/7)})))
+ const total=sum(rows.map(r=>sum(r.a))),last=sum(rows.slice(-7).map(r=>sum(r.a))),prev=sum(rows.slice(-14,-7).map(r=>sum(r.a)))
+ $('period').textContent=day(rows[0].t)+' — '+day(rows.at(-1).t)
+ $('mode').textContent=imported?'Local CSV':'Synthetic demo'
+ document.querySelectorAll('[data-days]').forEach(b=>{b.disabled=Number(b.dataset.days)>all.length;b.setAttribute('aria-pressed',Number(b.dataset.days)===days)})
+ $('metrics').innerHTML=[['Total spend',usd(total),days+' days · USD'],['Last 7 days',usd(last),prev>0?((last/prev-1)*100).toFixed(1)+'% vs prior week':'No positive baseline'],['Next 7 days',usd(sum(pred)),'Linear trend forecast'],['Spend spikes',flags.length,days-7+' eligible days']].map(([k,v,t])=>'<article><small>'+k+'</small><b class="metric">'+v+'</b><small>'+t+'</small></article>').join('')
+ $('mix').innerHTML=providers.map((p,j)=>{let v=sum(rows.map(r=>r.a[j]));return '<div class="split row"><span style="color:'+colors[j]+'">'+p+'</span><b>'+usd(v)+'</b><small>'+(total?v*100/total:0).toFixed(1)+'%</small></div>'}).join('')
+ $('alerts').innerHTML=flags.length?flags.slice(0,3).map(f=>'<div class="event"><div class="row"><b class="warn">+'+usd(f.jump)+'</b><button data-jump="'+f.i+'">'+day(rows[f.i].t)+' ↑</button></div><small>Above prior median · review '+f.p+'</small></div>').join(''):'<p>No spikes above the selected thresholds.</p>'
+ $('scrub').max=series.length-1;$('scrub').value=flags[0]?.i??days-1
+ serviceList();model()
+}
+function serviceList(){
+ const m=new Map(),filter=$('filter').value
+ for(let r of rows)for(let {p,s,x} of r.items)if(filter==='All'||filter===p){
+ let k=p+' / '+s;m.set(k,(m.get(k)||0)+x)}
+ let total=sum([...m.values()])
+ $('services').innerHTML=[...m].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,v])=>{
+ let pct=total?v*100/total:0,j=providers.indexOf(k.split(' / ')[0])
+ return '<div class="service"><div class="row"><strong>'+esc(k)+'</strong><span>'+usd(v)+' · '+pct.toFixed(1)+'%</span></div><div class="track"><div style="width:'+pct+'%;background:'+colors[j]+'"></div></div></div>'
+ }).join('')||'<p>No rows for this provider.</p>'
+}
+function model(){
+ let j=providers.indexOf($('target').value),cut=Number($('cut').value),lim=$('limit').valueAsNumber
+ scenario=pred.map((x,k)=>x*(j<0||k===j?1-cut/100:1))
+ let net=sum(scenario),saving=sum(pred)-net
+ $('pct').textContent=cut+'%'
+ $('scenario').innerHTML='<small>Modeled next 7 days</small><b class="metric">'+usd(net)+'</b><div>'+usd(saving)+' below baseline</div>'+(Number.isFinite(lim)&&lim>=0&&lim<=1e12?'<div class="'+(lim>=net?'good':'warn')+'">'+usd(Math.abs(lim-net))+(lim>=net?' under budget':' over budget')+'</div>':'<div class="warn">Enter a valid nonnegative budget.</div>')
+ draw()
+}
+function draw(){
+ let w=Math.max(255,$('graph').clientWidth),h=266,b=234,t=20,l=58,r=w-5,n=series.length,dx=(r-l)/n,x=i=>l+(i+.5)*dx
+ let top=Math.max(1,...series.map(v=>sum(v.a)))*1.1,y=v=>b-(b-t)*v/top
+ layout={l,dx}
+ let html='<rect x="'+(l+days*dx)+'" y="8" width="'+(7*dx)+'" height="'+(b-8)+'" fill="#193449"/>'
+ for(let i=0;i<=4;i++){
+ let v=top*i/4
+ html+='<path d="M'+l+' '+y(v)+'H'+r+'" stroke="#294052"/><text x="'+(l-5)+'" text-anchor="end" y="'+(y(v)+4)+'" fill="#a0b7ca" font-size="10">'+new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(v)+'</text>'
+ }
+ for(let i=0;i<days;i++){
+ let base=0
+ rows[i].a.forEach((v,j)=>{html+='<rect x="'+(x(i)-dx*.38)+'" y="'+y(base+v)+'" width="'+dx*.76+'" height="'+Math.max(0,y(base)-y(base+v))+'" fill="'+colors[j]+'"/>';base+=v})
+ if(flags.some(f=>f.i===i))html+='<circle cx="'+x(i)+'" cy="'+(y(base)-7)+'" fill="#ff8f91" r="4"/>'
+ }
+ for(let [v,c,dash] of [[sum(pred),'#f1f7ff','4 3'],[sum(scenario),'#68ebce','none']]){
+ html+='<path d="M'+x(days-1)+' '+y(sum(rows.at(-1).a))+'L'+x(days)+' '+y(v/7)+'H'+x(n-1)+'" stroke-width="2.5" stroke="'+c+'" stroke-dasharray="'+dash+'" fill="none"/>'
+ }
+ let ticks=w<435?[0,Math.floor(days/2),n-1]:[0,Math.floor(days/3),Math.floor(2*days/3),days-1,n-1]
+ for(let i of ticks)html+='<text x="'+x(i)+'" y="256" text-anchor="'+(i===n-1?'end':'middle')+'" font-size="11" fill="#a0b7ca">'+day(series[i].t).slice(5)+'</text>'
+ html+='<path id="marker" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="2 2" opacity=".85"/>'
+ $('chart').setAttribute('viewBox','0 0 '+w+' '+h);$('chart').innerHTML=html;inspect()
+}
+function inspect(){
+ let i=Number($('scrub').value),v=series[i],x=layout.l+(i+.5)*layout.dx
+ $('marker').setAttribute('d','M'+x+' 10V234')
+ $('day').innerHTML=day(v.t)+(i>=days?' · Forecast':'')+' · <b>'+usd(sum(v.a))+'</b><br>'+providers.map((p,j)=>'<span style="color:'+colors[j]+'">'+p+' '+usd(v.a[j])+'</span>').join(' &nbsp; ')+(i>=days?'<br>Modeled '+usd(sum(scenario)/7):'')
+}
+function save(name,text){
+ let url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'})),a=document.createElement('a')
+ a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1200)
+}
+$('download').onclick=()=>save('cloudops-cost-report.csv',['date,type,aws_usd,azure_usd,gcp_usd,total_usd,modeled_total_usd',...series.map((v,i)=>[day(v.t),i<days?'history':'forecast',...v.a.map(x=>x.toFixed(2)),sum(v.a).toFixed(2),i<days?'':(sum(scenario)/7).toFixed(2)].join(','))].join('\n'))
+$('sample').onclick=()=>save('cloudops-sample.csv',sample())
+$('legend').innerHTML=[...providers,'Forecast','Modeled','Spike'].map((p,j)=>'<span><i class="dot" style="background:'+([...colors,'#fff','#68ebce','#ff8f91'][j])+'"></i>'+p+'</span>').join('')
+$('windows').onclick=e=>{if(e.target.dataset.days){days=Number(e.target.dataset.days);render()}}
+$('filter').onchange=serviceList;$('scrub').oninput=inspect;$('cut').oninput=$('limit').oninput=$('target').onchange=model
+$('chart').onpointermove=$('chart').onpointerdown=e=>{
+ let rect=$('chart').getBoundingClientRect()
+ $('scrub').value=Math.floor(((e.clientX-rect.left)*Math.max(255,rect.width)/rect.width-layout.l)/layout.dx)
+ inspect()
+}
+$('alerts').onclick=e=>{if(e.target.dataset.jump){$('scrub').value=e.target.dataset.jump;inspect();$('graph').scrollIntoView({block:'center'})}}
+$('upload').onclick=()=>$('file').click()
+$('file').onchange=async e=>{
+ let f=e.target.files[0];if(!f)return
+ try{
+ if(f.size>2000000)throw Error('Select a CSV file under 2 MB.')
+ all=parseCSV(await f.text());imported=true;days=all.length>=28?28:14
+ $('err').textContent='';$('filter').value=$('target').value='All';render()
+ }catch(err){$('err').textContent='Import failed. '+err.message}
+ e.target.value=''
+}
+$('reset').onclick=()=>{
+ imported=false;days=28;all=parseCSV(sample());$('err').textContent=''
+ $('filter').value=$('target').value='All';$('cut').value=12;$('limit').value=2400;render()
+}
+$('reset').onclick()
+window.addEventListener('resize',draw)
+</script>
+</body>
+</html>

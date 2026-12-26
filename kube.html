@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Pod troubleshooter | Amol Saraf</title>
+<style>
+:root{color-scheme:dark;--bg:#09121f;--panel:#101e2d;--ink:#f3f8ff;--sub:#b0c3d4;--line:#2a4054;--mint:#6aebca;--blue:#8abefa;--code:#08131f}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse 600px 360px at 78% 3%,#13364670,transparent),var(--bg);font:15px/1.55 system-ui,sans-serif;color:var(--ink)}
+nav,main,footer{width:min(1140px,92%);margin:auto}
+nav,.bar,footer,.pair{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+nav{min-height:75px;border-bottom:1px solid var(--line);font-size:14px}
+a{color:var(--mint);text-decoration:none}a:hover{text-decoration:underline}
+.badge,.label,small,code,textarea,.rank small,.mono{font:12px/1.55 ui-monospace,monospace}
+.badge,.label{letter-spacing:1.25px;text-transform:uppercase;color:var(--mint)}
+.badge:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mint);margin-right:9px}
+header{padding:40px 0 25px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(34px,5.3vw,66px);letter-spacing:-.057em;line-height:1.1;margin:9px 0 14px}h1 span{color:var(--mint)}
+p,small,footer{color:var(--sub)}h2{font-size:21px;letter-spacing:-.03em}h3{font-size:16px;margin:22px 0 8px}
+header p{font-size:17px;max-width:690px}
+.cases,.actions{display:flex;flex-wrap:wrap;gap:8px}
+.cases{margin-bottom:20px}
+button,input{font:inherit;border-radius:8px;border:1px solid var(--line);color:var(--ink);padding:9px 13px;background:var(--panel);min-width:0}
+button{cursor:pointer;font-size:14px;font-weight:550}
+button:hover,button[aria-pressed=true]{color:var(--mint);border-color:var(--mint);background:#103b38}
+button.main{background:var(--mint);color:var(--code);border-color:transparent;flex:1}
+button.main:hover{background:#a3ffe3;color:#071d25}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.grid{display:grid;grid-template-columns:1fr 1.12fr;align-items:start;gap:20px}
+article{background:var(--panel);border:1px solid var(--line);padding:clamp(17px,2.1vw,28px);border-radius:17px;min-width:0}
+textarea,input,.command{background:var(--code);border:1px solid var(--line);border-radius:9px}
+textarea{resize:vertical;width:100%;min-height:190px;padding:15px;color:#d4e7f7;font-size:13px;margin:13px 0 2px;line-height:1.7}
+.actions{margin-top:17px}.hint{font-size:13px}.field{display:grid;grid-template-columns:1fr 1.35fr;gap:10px;margin-top:18px}
+label,.field input{display:block;width:100%;font-size:14px}
+.field input{font:13px/1.6 monospace;margin:5px 0 0}
+details{margin-top:21px;border-top:1px solid var(--line);padding-top:15px}
+summary{cursor:pointer;color:var(--blue);font-size:14px;font-weight:600}
+details p{font-size:14px;margin-top:10px}
+#finding{font-size:clamp(24px,3.2vw,32px);line-height:1.18;margin:10px 0;letter-spacing:-.04em}
+#terms{margin:12px 0 0;display:flex;gap:6px;flex-wrap:wrap}
+#terms span{color:var(--mint);border-radius:4px;padding:3px 7px;background:#173d3f;font:12px/1.55 monospace;overflow-wrap:anywhere}
+.rank{display:grid;grid-template-columns:minmax(105px,150px) 1fr 43px;align-items:center;gap:9px;font-size:13px;margin:9px 0;color:var(--sub)}
+.rank>div{height:7px;background:#263b4e;border-radius:8px}
+.rank i{display:block;height:100%;background:var(--blue);border-radius:8px}
+.rank:first-child i{background:var(--mint)}.rank small{text-align:right}
+ol{padding-left:21px;color:var(--sub)}li{margin:6px 0;padding-left:4px}li::marker{color:var(--mint);font-weight:600}
+.command{display:block;padding:12px 15px;color:#deefff;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;margin:10px 0}
+#message,#validation{color:#ffcb92;font-size:13px;margin-top:9px;min-height:0}
+#result[hidden]{display:none}
+#checks label{margin-top:10px;display:flex;gap:9px;align-items:baseline;color:var(--sub)}
+input[type=checkbox]{accent-color:var(--mint);flex-shrink:0;margin:0}
+#checks input:checked+span{text-decoration:line-through;color:var(--mint)}
+footer{padding:25px 0 38px;margin-top:25px;border-top:1px solid var(--line);font-size:13px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}header{padding-top:28px}nav{min-height:64px}.badge{font-size:10px}.cases button{padding:7px 10px}.field input,textarea{font-size:16px}}
+@media(max-width:410px){.field{grid-template-columns:1fr}.rank{grid-template-columns:104px 1fr 38px}button{padding:8px 10px}}
+</style>
+</head>
+<body>
+<nav><a href="index.html">← CloudOps home</a><span class="badge">Local inference</span></nav>
+<main>
+<header><div class="label">Kubernetes · AI triage</div><h1>Pod troubleshooter<span>.</span></h1>
+<p>Match a pod event to a failure pattern, inspect the evidence and plan the next read-only check.</p></header>
+<div class="cases" id="cases" role="group" aria-label="Load a synthetic incident"></div>
+<div class="grid">
+<article>
+<div class="bar"><h2><label for="events" style="font:inherit">Incident evidence</label></h2><small id="source"></small></div>
+<textarea id="events" spellcheck="false" maxlength="14000" placeholder="Paste a redacted event or status from one failing pod…"></textarea>
+<div class="bar"><p class="hint">Use redacted text only. Nothing is sent or stored.</p><small id="count"></small></div>
+<div class="field"><label>Namespace<input id="ns" maxlength="63" autocomplete="off"></label><label>Pod name<input id="pod" maxlength="253" autocomplete="off"></label></div>
+<p id="validation" role="alert"></p>
+<div class="actions"><button id="run" class="main">Analyze evidence →</button><button id="clear">Clear</button></div>
+<p id="message" role="status"></p>
+<details><summary>How the classifier works</summary><p>A nearest-centroid text classifier learns six failure patterns from 24 short, labeled examples at page load. It compares the event’s TF-IDF vector of words and phrases, with extra weight for specific Kubernetes reasons, with each class using cosine similarity. Scores measure text overlap, not the probability of a cause.</p><p>Weak or close matches need more evidence. Check timestamps and the affected container. Mixed events, successful recoveries and negations can mislead this small model. No cluster connection or cloud credentials are used.</p></details>
+<details><summary>Try the failed rollout drill</summary><p>Start with the readiness example. The previous replicas can keep a service healthy even when a new pod is unready. Compare the configured path with the application route.</p><p><a href="https://github.com/amol-saraf-2076/kubernetes-deployment-platform" target="_blank" rel="noopener">View Helm source and rollback drill ↗</a></p></details>
+</article>
+<article>
+<div class="bar"><span class="label">Diagnostic lead</span><small>TF-IDF / 6 classes</small></div>
+<h2 id="finding" tabindex="-1" aria-live="polite"></h2>
+<p id="explanation"></p>
+<div id="result">
+<div id="terms"></div>
+<h3>Closest patterns · cosine similarity</h3>
+<div id="ranks"></div>
+<div class="bar" style="margin-top:22px"><h3 style="margin:0">Investigation checklist</h3><small id="progress"></small></div>
+<div id="checks"></div>
+<div class="bar" style="margin-top:22px"><h3 style="margin:0">Read-only commands</h3><button id="copy">Copy</button></div>
+<code class="command" id="commands"></code>
+<p class="hint">Confirm your kubectl context and access first. Review any logs privately.</p>
+<div class="actions"><button id="download">Download handover ↓</button></div>
+<p class="hint" style="margin-top:9px">Includes identifiers and checklist status. Excludes the pasted event.</p>
+</div>
+</article>
+</div>
+</main>
+<footer><span>Amol Saraf · Cloud operations lab</span><a href="https://amol-saraf-2076.github.io/" target="_blank" rel="noopener">Portfolio ↗</a></footer>
+<script>
+'use strict';
+const patterns=[
+{label:'Readiness',lead:'Readiness probe failure',pod:'cloudops-7b44f-q29gd',
+event:'Warning  Unhealthy  12s (x7)  kubelet\nReadiness probe failed: HTTP probe failed with statuscode: 404\nGET /missing on port 8080\nPod Running · Ready False',
+examples:['readiness probe failed http probe failed statuscode 404','unhealthy readiness probe failed connection refused','pod running not ready readiness probe timed out','ready false readiness probe failed http statuscode 503'],
+note:'A failed readiness check can keep a running pod out of the service endpoints. A wrong path, port or slow dependency can produce this symptom.',
+steps:['Compare the probe path and port with the application route.','Check whether the failure started with a new revision.','Verify which replicas are ready and whether the service still responds.'],
+extra:'get endpointslices'},
+{label:'Memory',lead:'Memory pressure or OOM kill',pod:'worker-784b2-k3lj4',
+event:'Last State: Terminated\nReason: OOMKilled\nExit Code: 137\nRestart Count: 6\nWarning BackOff restarting failed container',
+examples:['oomkilled last state terminated exit code 137','container killed memory limit exceeded oomkilled','memory cgroup out of memory killed process','memory pressure oomkilled restart count'],
+note:'OOMKilled is evidence of memory exhaustion. Exit code 137 alone can also mean another forced termination. Check container and node memory together.',
+steps:['Check the last termination reason and affected container.','Compare memory requests and limits against recent peak usage.','Check for node memory pressure and correlate with workload changes.'],
+extra:'top pod @'},
+{label:'Image pull',lead:'Container image fetch failure',pod:'catalog-5bc6c-7nq5d',
+event:'Warning Failed  kubelet\nFailed to pull image "example.invalid/catalog:v19": manifest unknown\nError: ErrImagePull\nBack-off pulling image: ImagePullBackOff',
+examples:['errimagepull failed to pull image manifest unknown','imagepullbackoff back off pulling image','failed to pull image unauthorized authentication required','pull access denied repository does not exist imagepullbackoff'],
+note:'The node could not retrieve the image. An unavailable tag, registry access problem or network failure can all cause retries.',
+steps:['Confirm the exact image registry, repository and tag or digest.','Read the registry error and distinguish a missing manifest from an authorization failure.','Check the image pull secret reference and registry reachability without exposing secret contents.']},
+{label:'Scheduling',lead:'Pod cannot be scheduled',pod:'queue-5cd78-pkm2m',
+event:'Warning  FailedScheduling  default-scheduler\n0/3 nodes are available: 2 Insufficient cpu, 1 node(s) had untolerated taint.\nPodScheduled False · Pending',
+examples:['failedscheduling insufficient cpu nodes are available','pending failedscheduling insufficient memory','unschedulable node affinity node selector did not match','untolerated taint podscheduled false default scheduler'],
+note:'The scheduler cannot find an eligible node. A request may exceed allocatable headroom even if current utilization looks low.',
+steps:['Inspect each scheduler reason and the affected node count.','Compare resource requests with allocatable capacity and existing reservations.','Review selectors, affinity, taints and tolerations before proposing changes.']},
+{label:'Crash loop',lead:'Container repeatedly exits',pod:'api-686fb-w8x3j',
+event:'State: Waiting\nReason: CrashLoopBackOff\nLast State: Terminated\nExit Code: 1\nBack-off restarting failed container api',
+examples:['crashloopbackoff back off restarting failed container','crashloopbackoff container exited exit code 1','crashloopbackoff restart count backoff restarting','waiting crashloopbackoff error process exited'],
+note:'CrashLoopBackOff describes retry behavior. Find the termination reason and previous log before attributing it to application code.',
+steps:['Identify the failing container and its last exit reason.','Inspect previous logs for the first actionable failure. Add -c with the container name when required.','Compare startup arguments, configuration and liveness probes with the last healthy revision.'],
+extra:'logs @ --previous --tail=60'},
+{label:'Storage',lead:'Volume binding or mount issue',pod:'ledger-0',
+event:'Warning  FailedMount  kubelet\nUnable to attach or mount volumes: unmounted volumes=[data]\nPersistentVolumeClaim ledger-data is Pending',
+examples:['failedmount unable to attach or mount volumes','failedattachvolume multi attach error for volume','unbound immediate persistentvolumeclaims pvc pending','persistentvolumeclaim storageclass volume binding failed'],
+note:'The container may be blocked by an unbound claim or a mount failure after binding. Those paths require different checks.',
+steps:['Find the referenced claim and inspect whether it is bound.','Check the storage class, requested access mode and zone constraints.','Read mount or attach events and compare them with the storage driver’s status.'],
+extra:'get pvc'}];
+function features(text){
+ const words=(text.toLowerCase().match(/[a-z0-9]+/g)||[]).filter(w=>w.length>1&&!/^(the|to|and|are|with|for|of|an|or|no|is|on|in|not|at)$/.test(w));
+ return new Set([...words,...words.slice(1).map((w,i)=>words[i]+' '+w)]);
+}
+const isReason=w=>/^(oomkilled|crashloopbackoff|errimagepull|imagepullbackoff|failedscheduling|failedmount|failedattachvolume)$/.test(w);
+function train(data){
+ const docs=data.flatMap((p,id)=>p.examples.map(sample=>({id,f:features(sample)})));
+ const idf=new Map();
+ for(const {f} of docs)for(const w of f)idf.set(w,(idf.get(w)||0)+1);
+ for(const [w,n] of idf)idf.set(w,(1+Math.log((docs.length+1)/(n+1)))*(isReason(w)?2.3:w.includes(' ')?1.25:1));
+ function normalize(m){const length=Math.hypot(...m.values())||1;for(const [w,n] of m)m.set(w,n/length);return m}
+ const vector=f=>normalize(new Map([...f].filter(w=>idf.has(w)).map(w=>[w,idf.get(w)])));
+ const centers=data.map(()=>new Map());
+ for(const {id,f} of docs)for(const [w,n] of vector(f))centers[id].set(w,(centers[id].get(w)||0)+n);
+ centers.forEach(normalize);
+ return text=>{
+ const v=vector(features(text));
+ const ranked=centers.map((center,id)=>{
+ const hits=[...v].filter(([w])=>center.has(w)).map(([w,n])=>[w,n*center.get(w)]).sort((a,b)=>b[1]-a[1]);
+ return {id,score:hits.reduce((s,x)=>s+x[1],0),terms:hits.map(x=>x[0])};
+ }).sort((a,b)=>b.score-a.score);
+ const top=ranked[0];
+ const decisive=top.score>=0.21&&top.score-ranked[1].score>=0.055&&(top.terms.length>=2||isReason(top.terms[0]));
+ return {ranked,decisive};
+ };
+}
+const classify=train(patterns);
+function valid(ns,pod){
+ const dns=s=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(s);
+ return dns(ns)&&pod.length<=253&&pod.split('.').every(dns);
+}
+const $=id=>document.getElementById(id),text=(id,s)=>$(id).textContent=s;
+function node(parent,tag,label){const el=document.createElement(tag);if(label!==undefined)el.textContent=label;parent.append(el);return el}
+function select(i){
+ [...$('cases').children].forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
+ text('source',i<0?'Custom input':'Sample '+(i+1)+' / 6');
+ text('count',$('events').value.length+' / 14000');
+ text('message','');text('validation','');text('copy','Copy');
+}
+function invalidate(){
+ select(-1);$('result').hidden=true;
+ text('finding','Ready for evidence');text('explanation','Choose a sample or enter one pod event and analyze it.');
+}
+function load(i){
+ $('ns').value='cloudops';$('pod').value=patterns[i].pod;$('events').value=patterns[i].event;
+ select(i);analyze(false);
+}
+function progress(){
+ const all=[...$('checks').querySelectorAll('input')];
+ text('progress',all.filter(x=>x.checked).length+' / '+all.length+' checked');
+}
+function analyze(move){
+ text('message','');text('validation','');text('copy','Copy');
+ const input=$('events').value.trim(),ns=$('ns').value,pod=$('pod').value;
+ if(!input){invalidate();text('message','Enter an event or choose a sample.');$('events').focus();return}
+ const {ranked,decisive}=classify(input);
+ const top=ranked[0],p=patterns[top.id];
+ text('finding',decisive?p.lead:'More evidence needed');
+ text('explanation',decisive?p.note:'No clear match. Isolate a single failure and include the latest Warning reason, status and message.');
+ $('result').hidden=false;
+ $('terms').replaceChildren();$('ranks').replaceChildren();$('checks').replaceChildren();
+ if(decisive)for(const term of top.terms.slice(0,4))node($('terms'),'span',term);
+ for(const row of ranked.slice(0,3)){
+ const box=node($('ranks'),'div');box.className='rank';
+ node(box,'span',patterns[row.id].label);
+ node(node(box,'div'),'i').style.width=(row.score*100)+'%';
+ node(box,'small',row.score.toFixed(2));
+ }
+ for(const s of decisive?p.steps:['Identify the affected container and the latest Warning event.','Compare the current and previous states.','Check rollout timing before choosing a specific investigation.']){
+ const label=node($('checks'),'label'),check=node(label,'input');check.type='checkbox';check.onchange=progress;node(label,'span',s);
+ }
+ progress();
+ const ok=valid(ns,pod);$('copy').disabled=!ok;$('download').disabled=!ok;
+ if(ok){
+ const cmds=['kubectl config current-context','kubectl -n '+ns+' describe pod '+pod];
+ if(decisive&&p.extra)cmds.push('kubectl -n '+ns+' '+p.extra.replace('@',pod));
+ text('commands',cmds.join('\n'));
+ }else{
+ text('validation','Enter a valid lowercase namespace and pod name to generate commands.');text('commands','Check identifiers first.');
+ }
+ if(move)$('finding').focus();
+}
+patterns.forEach((p,i)=>{const button=node($('cases'),'button',p.label);button.onclick=()=>load(i)});
+for(const id of ['events','ns','pod'])$(id).oninput=invalidate;
+$('run').onclick=()=>analyze(true);
+$('clear').onclick=()=>{$('events').value='';invalidate();$('events').focus()};
+$('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('commands').textContent);text('copy','Copied')}
+ catch{const selection=window.getSelection(),range=document.createRange();range.selectNodeContents($('commands'));selection.removeAllRanges();selection.addRange(range);text('copy','Selected')}
+};
+$('download').onclick=()=>{
+ const rows=[...$('checks').querySelectorAll('label')].map(label=>(label.querySelector('input').checked?'[x] ':'[ ] ')+label.textContent);
+ const report=['Pod investigation · '+new Date().toISOString(),$('source').textContent+' · '+$('ns').value+'/'+$('pod').value,'Text classifier lead · '+$('finding').textContent,$('explanation').textContent,'',...rows,'',$('commands').textContent,'','Verify all findings against current cluster evidence.'].join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([report],{type:'text/plain;charset=utf-8'}));a.download='pod-handover.txt';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+};
+load(0);
+</script>
+</body>
+</html>
