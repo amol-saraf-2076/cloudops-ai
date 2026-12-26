@@ -1,0 +1,43 @@
+<aside id="reviewPanel" style="max-width:960px;margin:24px auto;padding:20px;background:#102034;color:#ebf5ff;border:1px solid #345268;border-radius:16px;font:15px/1.55 system-ui">
+<strong style="color:#78e4c5">Claude on Amazon Bedrock</strong>
+<p>Preview the current assessment locally. Only the displayed summary and instructions are eligible for review. No files or raw logs are included.</p>
+<button id="previewBtn" type="button">Preview request</button>
+<p id="reviewState" role="status"></p>
+<pre id="reviewBody" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px"></pre>
+<button id="sendBtn" type="button" style="display:none">Send this snapshot to Claude · AWS charges apply</button>
+<p id="adviceBody" style="white-space:pre-wrap" aria-live="polite"></p>
+</aside>
+<script>
+(()=>{
+ const lab='LAB_NAME', el=id=>document.getElementById(id);
+ const preview=el('previewBtn'), send=el('sendBtn'), state=el('reviewState');
+ function snapshot(){
+   if(lab==='incident')return {lab,previous:incidentRows.at(-1),current:now,priority:el('priority').textContent};
+   if(lab==='pod')return {lab,finding:el('finding').textContent};
+   return {lab,days,total_usd:+sum(rows.map(r=>sum(r.a))).toFixed(2),
+     forecast_7d_usd:+sum(pred).toFixed(2),spikes:flags.length};
+ }
+ let saved;
+ async function run(live){
+   preview.disabled=true;send.style.display='none';el('adviceBody').textContent='';
+   state.textContent=live?'Waiting for Claude…':'Preparing local preview…';
+   try{
+     if(!live){saved=JSON.stringify(snapshot());el('reviewBody').textContent=''}
+     if(saved!==JSON.stringify(snapshot()))throw Error('Inputs changed. Preview again.');
+     const response=await fetch(live?'/review':'/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:saved});
+     const result=await response.json();
+     if(!response.ok)throw Error(result.error||'Request declined.');
+     if(live){
+       state.textContent='Claude · review this advice against the snapshot below before acting.';
+       el('adviceBody').textContent=result.advice;
+     }else{
+       el('reviewBody').textContent=JSON.stringify(result.request,null,2);
+       state.textContent=result.model?result.model+' · '+result.remaining+' requests left. Nothing sent yet.':'Free preview · AWS disabled. Nothing sent to Claude.';
+       if(result.remaining>0)send.style.display='inline-block';
+     }
+   }catch(err){state.textContent=err.message}
+   finally{preview.disabled=false}
+ }
+ preview.onclick=()=>run(false);send.onclick=()=>run(true);
+})();
+</script>
