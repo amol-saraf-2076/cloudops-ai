@@ -11,6 +11,8 @@ short_description: Triage incidents, troubleshoot Kubernetes and model cloud spe
 
 # CloudOps AI
 
+[Offline Bedrock preview](#preview-a-claude-review-for-any-lab) shows the request locally without calling a model.
+
 [Run the incident lab](https://amol-saraf-2076.github.io/copilot.html) · [Diagnose a pod](https://amol-saraf-2076.github.io/kube.html) · [Review cloud spend](https://amol-saraf-2076.github.io/finops.html) · [MCP and AWS setup](https://github.com/amol-saraf-2076/cloudops-ai/blob/main/BACKEND.md)
 
 Three independent browser tools and a local Python copilot for practicing cloud operations. No cloud account is required for the interactive labs.
@@ -52,6 +54,8 @@ The separate Python implementation reads synthetic Lambda windows by default. Ru
 See [the backend guide](https://github.com/amol-saraf-2076/cloudops-ai/blob/main/BACKEND.md) for permissions, environment settings, failure handling and tests.
 
 ## Related infrastructure
+
+[Grafana dashboard 26297](https://grafana.com/grafana/dashboards/26297/) — Kubernetes rollout health
 
 [Helm chart](https://artifacthub.io/packages/helm/saraf-cloudops/cloudops) for the separate CloudOps dashboard · [Grafana rollout template JSON](https://amol-saraf-2076.github.io/cloudops-rollout.json) · [AWS Builder Center](https://builder.aws.com/community/@amolsaraf2076)
 
