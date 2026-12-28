@@ -67,6 +67,7 @@ select{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;co
 <details><summary>Claude on Bedrock &amp; MCP</summary><p>The public lab uses local analysis. Run the Python backend separately to read CloudWatch with a configured AWS profile or request a Claude advisory on Amazon Bedrock. AWS charges may apply. Never enter secrets here.</p><a target="_blank" rel="noopener" href="https://github.com/amol-saraf-2076/cloudops-ai/blob/main/BACKEND.md">Open setup guide ↗</a></details>
 </section></main>
 <footer><span>Read-only simulation · No pages sent or infrastructure changed</span><div class="links"><a href="https://github.com/amol-saraf-2076/cloudops-ai" target="_blank" rel="noopener">Source &amp; MCP ↗</a><a href="https://artifacthub.io/packages/helm/saraf-cloudops/cloudops" target="_blank" rel="noopener">Helm chart ↗</a></div></footer>
+<script src="incident_core.js"></script>
 <script>
 const $=id=>document.getElementById(id), buttons=[...document.querySelectorAll('.tabs button')];
 const samples=[[[500,12,500],[500,24,810]],[[250,1,310],[250,2,900]],[[400,10,760],[20,2,930]],[[500,1,250],[480,1,260]]];
@@ -77,17 +78,22 @@ function nearest(rate,p){
  const winner=matches.find(([,k])=>matches.filter(m=>m[1]===k).length>=2);
  return winner?winner[1]+' pattern · '+matches.filter(m=>m[1]===winner[1]).length+' of 3 nearest examples agree. This is a similarity check, not a diagnosis.':'Mixed evidence. The three examples disagree.';
 }
-function status([n,e,p]){return n<100?-1:Number(100*e>=2*n||p>=750)}
-function decision(a,b){return b<0||(!b&&a<0)?0:!b?1:a===1?3:2}
-let current=0,incidentRows=[],now,summary,actions;
+const status=IncidentCore.incidentStatus
+const decision=IncidentCore.incidentDecision
+const validWindow=IncidentCore.validIncidentWindow
+let current=0,incidentRows=[],now,summary,actions,windowPending=false;
 const pct=([n,e])=>n?100*e/n:0;
+const describe=r=>r[1]+' failures in '+r[0]+' calls · '+r[2]+' ms p95';
 function choose(i){
- current=i;let [a,b]=samples[i];incidentRows=[a];
+ current=i;let [a,b]=samples[i];incidentRows=[a];windowPending=false;
  buttons.forEach((x,j)=>x.setAttribute('aria-pressed',i===j));
  $('calls').value=b[0];$('errs').max=b[0];$('errs').value=b[1];$('ms').value=b[2];render()
 }
 function plot(){
- let rows=[...incidentRows,now].slice(-7),top=Math.max(3,...rows.map(pct))*1.2;
+ let rows=[...incidentRows];
+ if(rows.length&&JSON.stringify(rows.at(-1))!==JSON.stringify(now))rows=[...rows,now];
+ rows=rows.slice(-7);
+ let top=Math.max(3,...rows.map(pct))*1.2;
  let y=v=>130-108*v/top;
  $('plot').innerHTML='<path d="M0 130H500 M0 70H500" stroke="#32455c"/><path d="M0 '+y(2)+'H500" stroke="#ffbe75" stroke-dasharray="6 5"/><text x="4" y="'+(y(2)-5)+'" font-size="12" fill="#ffbe75">2%</text>'+rows.map((r,i)=>{
   let x=42+(i+.5)*450/rows.length,v=pct(r),w=Math.min(86,300/rows.length),last=i===rows.length-1;
@@ -101,9 +107,22 @@ function respond(){
 }
 function render(){
  let n=+$('calls').value;$('errs').max=n;let e=+$('errs').value,p=+$('ms').value;now=[n,e,p];
- let before=incidentRows.at(-1),d=decision(status(before),status(now)),rate=pct(now);
+ if(!validWindow(now)){now=[NaN,NaN,NaN];$('priority').textContent='VERIFY';$('headline').textContent='Check the window values';$('evidence').textContent='Counts must be nonnegative integers and errors cannot exceed invocations.';$('list').innerHTML='';$('plot').innerHTML='';$('answer').textContent='Enter a valid telemetry window.';return}
+ const last=incidentRows.at(-1);
+ if(windowPending&&JSON.stringify(last)!==JSON.stringify(now))windowPending=false;
+ if(windowPending){
+  $('priority').textContent='VERIFY';$('priority').style.color='#ffca86';
+  $('headline').textContent='New telemetry required';
+  $('evidence').textContent='The window was recorded, but the metrics have not changed. Enter the next actual interval before counting a consecutive breach.';
+  $('prev').textContent='Previous · '+describe(last);
+  summary='checkout-api · synthetic 5-minute windows · VERIFY\n'+$('prev').textContent+'\nCurrent · '+$('evidence').textContent;
+  actions=['Enter or import the next complete window.'];
+  $('list').innerHTML='<label><input type="checkbox">Enter or import the next complete window.</label>';
+  $('progress').textContent='0 / 1 complete';
+  plot();respond();return
+ }
+ let before=incidentRows.at(-1),d=decision(before,now),rate=pct(now);
  $('nc').textContent=n;$('ne').textContent=e+' / '+n;$('nm').textContent=p+' ms';
- const describe=r=>r[1]+' failures in '+r[0]+' calls · '+r[2]+' ms p95';
  $('prev').textContent='Previous · '+describe(before);
  $('priority').textContent=['VERIFY','OBSERVE','INVESTIGATE','PAGE ADVISED'][d];
  $('priority').style.color=['#ffca86','#66edce','#ffca86','#ff9c99'][d];
@@ -123,7 +142,19 @@ function update(){$('progress').textContent=document.querySelectorAll('#list inp
 buttons.forEach((x,i)=>x.onclick=()=>choose(i));
 for(let id of ['calls','errs','ms'])$(id).oninput=render;
 $('question').onchange=respond;$('list').onchange=update;$('reset').onclick=()=>choose(current);
-$('advance').onclick=()=>{incidentRows=[...incidentRows,now].slice(-6);render()};
+$('advance').onclick=()=>{
+ if(!validWindow(now)){render();return}
+ const advanced=IncidentCore.advanceIncidentWindow(incidentRows,now,windowPending);
+ incidentRows=advanced.history;windowPending=advanced.pending;
+ $('answer').textContent=advanced.confirmed
+ ?'Unchanged metrics were explicitly confirmed as a new window.'
+ :windowPending
+  ?'Window recorded. Change the metrics for the next interval or advance again to confirm unchanged readings.'
+  :advanced.changed
+   ?'Window recorded.'
+   :'No new window was recorded. Change the metrics before advancing again.';
+ render()
+};
 $('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([report()],{type:'text/plain'}));a.download='cloudops-handover.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)};
 choose(0)
 </script></body></html>

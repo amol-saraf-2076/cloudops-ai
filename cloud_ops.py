@@ -48,16 +48,59 @@ def read_cloudwatch(now=None):
         }, "Stat": stat, "Period": 300}}
         for key, name, stat in specs
     ]
+    client = aws_client("cloudwatch")
+    request = dict(StartTime=times[0], EndTime=end, MetricDataQueries=queries)
+    seen_tokens = set()
+    series = {}
+    max_pages = 5
+    raw_limit = os.getenv("OPS_CLOUDWATCH_MAX_PAGES", str(max_pages))
     try:
-        data = aws_client("cloudwatch").get_metric_data(
-            StartTime=times[0], EndTime=end, MetricDataQueries=queries)
+        max_pages = int(raw_limit)
+    except ValueError:
+        raise RuntimeError("OPS_CLOUDWATCH_MAX_PAGES must be a positive integer.") from None
+    if max_pages < 1:
+        raise RuntimeError("OPS_CLOUDWATCH_MAX_PAGES must be a positive integer.")
+    try:
+        for page_number in range(1, max_pages + 1):
+            data = client.get_metric_data(**request)
+            if not isinstance(data, dict):
+                raise RuntimeError("CloudWatch returned an invalid response.")
+            if data.get("Messages"):
+                raise RuntimeError("CloudWatch returned metric messages. Check the configured query.")
+            for row in data.get("MetricDataResults", []):
+                if not isinstance(row, dict) or row.get("StatusCode") != "Complete":
+                    continue
+                metric_id = row.get("Id")
+                timestamps = row.get("Timestamps", [])
+                values = row.get("Values", [])
+                if metric_id not in ("calls", "errors", "duration"):
+                    continue
+                if len(timestamps) != len(values):
+                    raise RuntimeError("CloudWatch returned incomplete metric data.")
+                for timestamp, value in zip(timestamps, values):
+                    if not isinstance(timestamp, datetime) or type(value) not in (int, float):
+                        raise RuntimeError("CloudWatch returned malformed metric data.")
+                    if not math.isfinite(value) or value < 0:
+                        raise RuntimeError("CloudWatch returned invalid metric values.")
+                    series.setdefault(metric_id, {})[timestamp] = value
+            next_token = data.get("NextToken")
+            if not next_token:
+                break
+            if next_token in seen_tokens:
+                raise RuntimeError("CloudWatch pagination repeated a continuation token.")
+            seen_tokens.add(next_token)
+            request["NextToken"] = next_token
+        else:
+            raise RuntimeError("CloudWatch pagination exceeded the safe page limit.")
+    except RuntimeError:
+        raise
     except Exception:
         raise RuntimeError("CloudWatch read failed. Check local AWS setup and permissions.") from None
-    series = {}
-    if not data.get("NextToken") and not data.get("Messages"):
-        for row in data.get("MetricDataResults", []):
-            if row.get("StatusCode") == "Complete":
-                series[row["Id"]] = dict(zip(row.get("Timestamps", []), row.get("Values", [])))
+    if not series:
+        return [dict(start=t.isoformat(), **{k: None for k, _, _ in specs}) for t in times]
+    if all(row_id in series for row_id in ("calls", "errors", "duration")):
+        return [dict(start=t.isoformat(), **{k: series.get(k, {}).get(t) for k, _, _ in specs})
+                for t in times]
     return [dict(start=t.isoformat(), **{k: series.get(k, {}).get(t) for k, _, _ in specs})
             for t in times]
 
@@ -72,7 +115,9 @@ def collect(scenario: Scenario):
 
 
 def classify(row):
-    n, e, p = (row[k] for k in ("calls", "errors", "duration"))
+    if type(row) is not dict or any(key not in row for key in ("calls", "errors", "duration")):
+        return {"signals": ["quality"], "error_pct": None}
+    n, e, p = (row[key] for key in ("calls", "errors", "duration"))
     valid = all(type(x) in (float, int) and math.isfinite(x) and x >= 0 for x in (n, e, p))
     if not valid or n < 100 or e > n or n % 1 or e % 1:
         return {"signals": ["quality"], "error_pct": None}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>Multi-cloud FinOps • CloudOps Lab</title>
 <style>
 *{box-sizing:border-box} :root{color-scheme:dark;--bg:#07111e;--card:#0e1e30;--muted:#adc0d1;--ink:#eff8fc;--mint:#64edcd;--line:#26394c;--blue:#7eb7ff;--gold:#ffc980}
@@ -60,9 +60,10 @@ input[type=range]{accent-color:var(--mint);width:100%;margin:10px 0}label{displa
 <p>A spike is a daily total above the median of the preceding seven days by more than the largest of $5, 20% of that median and three scaled median absolute deviations (scale 1.4826). The first seven displayed days are warm-up. The provider named has the largest increase over its own prior seven-day median. It is a lead for review, not proof of cause.</p>
 <p>The scenario applies the slider reduction to the chosen forecast. These are hypothetical changes. Review usage, commitments and reliability requirements before acting. The CSV export contains the selected history and the seven-day projection with your scenario applied. Calculations use unrounded values and displays are rounded to cents.</p></details>
 </main>
+<script src="finops_core.js"></script>
 <script>
 'use strict'
-const providers=['AWS','Azure','GCP'],colors=['#ffc47c','#78afff','#65e4c7'],D=86400000
+const providers=FinOpsCore.FINOPS_PROVIDERS,colors=['#ffc47c','#78afff','#65e4c7'],D=FinOpsCore.FINOPS_DAY_MS
 const $=s=>document.getElementById(s),sum=a=>a.reduce((t,x)=>t+x,0),day=t=>new Date(t).toISOString().slice(0,10)
 const fmt=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}),usd=n=>fmt.format(n)
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -77,41 +78,9 @@ function sample(){
  }))
  return rows.join('\n')
 }
-function parseCSV(text){
- const lines=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/),dates=new Map()
- if(lines.shift().trim()!=='date,provider,service,cost_usd')throw Error('Expected date,provider,service,cost_usd as the first row.')
- if(lines.length>30000)throw Error('Limit the file to 30,000 data rows.')
- lines.forEach((l,i)=>{
- let fields=l.match(/(?:^|,)(?:"(?:[^"]|"")*"|[^",]*)(?=,|$)/g)
- if(!fields||fields.length!==4||fields.join('')!==l)throw Error('Check the four CSV fields at row '+(i+2)+'.')
- let [d,p,s,v]=fields.map((a,k)=>a.slice(k?1:0).trim().replace(/^"(.*)"$/,'$1').replace(/""/g,'"'))
- let t=Date.parse(d+'T00:00:00Z'),j=providers.indexOf(p)
- if(!/^\d{4}-\d\d-\d\d$/.test(d)||!Number.isFinite(t)||day(t)!==d||d>'9999-12-24'||j<0||!s||s.length>90||!/^\d+(\.\d{1,6})?$/.test(v)||Number(v)>1e8)throw Error('Check date, provider, service or USD cost on row '+(i+2)+'.')
- if(!dates.has(t))dates.set(t,{t,a:[0,0,0],items:[]})
- let r=dates.get(t);r.a[j]+=Number(v);r.items.push({p,s,x:Number(v)})
- })
- let rows=[...dates.values()].sort((a,b)=>a.t-b.t)
- if(rows.length<14||rows.length>366||rows.some((r,i)=>r.t!==rows[0].t+i*D))throw Error('Provide 14–366 consecutive dates, including zero-spend days.')
- return rows
-}
-function forecast(a){
- const n=a.length/7,mid=(n-1)/2
- return providers.map((_,j)=>{
- const weeks=Array.from({length:n},(_,i)=>sum(a.slice(7*i,7*i+7).map(r=>r.a[j])))
- const slope=sum(weeks.map((w,i)=>(i-mid)*w))/sum(weeks.map((_,i)=>(i-mid)**2))
- return Math.max(0,sum(weeks)/n+slope*(n-mid))
- })
-}
-function detect(a){
- let flags=[]
- for(let i=7;i<a.length;i++){
- let prev=a.slice(i-7,i),xs=prev.map(r=>sum(r.a)),base=median(xs),mad=median(xs.map(x=>Math.abs(x-base))),jump=sum(a[i].a)-base
- if(jump>Math.max(5,base*.2,4.4478*mad)){
- let delta=a[i].a.map((x,j)=>x-median(prev.map(r=>r.a[j])))
- flags.push({i,jump,p:providers[delta.indexOf(Math.max(...delta))]})
- }}
- return flags.sort((a,b)=>b.jump-a.jump)
-}
+const parseCSV=FinOpsCore.parseFinOpsCSV
+const forecast=FinOpsCore.forecastFinOps
+const detect=FinOpsCore.detectFinOpsSpikes
 let all,days=28,rows,pred,flags,series,scenario,imported=false,layout
 function render(){
  rows=all.slice(-days);pred=forecast(rows);flags=detect(rows)
