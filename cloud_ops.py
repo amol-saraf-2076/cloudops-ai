@@ -71,21 +71,38 @@ def collect(scenario: Scenario):
             for i, (n, e, p) in enumerate(SAMPLES[scenario], 1)]
 
 
+def finite_number(value):
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def classify(row):
-    n, e, p = (row[k] for k in ("calls", "errors", "duration"))
-    valid = all(type(x) in (float, int) and math.isfinite(x) and x >= 0 for x in (n, e, p))
+    n, e, p = (row.get(k) for k in ("calls", "errors", "duration"))
+    valid = all(finite_number(x) and x >= 0 for x in (n, e, p))
     if not valid or n < 100 or e > n or n % 1 or e % 1:
         return {"signals": ["quality"], "error_pct": None}
     flags = []
-    if e * 100 >= 2 * n:
+    error_pct = e / n * 100
+    if error_pct >= 2:
         flags.append("errors")
     if p >= 750:
         flags.append("duration")
-    return {"signals": flags, "error_pct": round(e * 100 / n, 4)}
+    return {"signals": flags, "error_pct": round(error_pct, 4)}
 
 
 def triage(scenario: Scenario = "regression"):
-    rows = [row | classify(row) for row in collect(scenario)]
+    rows = []
+    for row in collect(scenario):
+        # Invalid values must not leak into JSON reports or model requests.
+        clean = row | {
+            key: row.get(key) if finite_number(row.get(key)) else None
+            for key in ("calls", "errors", "duration")
+        }
+        rows.append(clean | classify(clean))
     previous, latest = (r["signals"] for r in rows)
     if "quality" in latest:
         priority = "verify telemetry"

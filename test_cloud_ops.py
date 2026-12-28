@@ -1,4 +1,5 @@
 """Offline regression tests plus an MCP subprocess round trip."""
+import json
 import os
 import sys
 import unittest
@@ -21,6 +22,27 @@ class TriageTests(unittest.TestCase):
         self.assertEqual(classify(row)["signals"], ["errors", "duration"])
         for bad in [{"calls": 99}, {"errors": None}, {"errors": 101}, {"duration": float("nan")}]:
             self.assertEqual(classify(row | bad)["signals"], ["quality"])
+
+    def test_malformed_metrics_serialize_as_unavailable(self):
+        row = dict(start="sample", calls=500, errors=1, duration=250)
+        for invalid in (float("nan"), float("inf"), True, "250", 10**400):
+            with self.subTest(invalid=type(invalid).__name__):
+                bad = row | {"duration": invalid}
+                self.assertEqual(classify(bad)["signals"], ["quality"])
+                with patch("cloud_ops.collect", return_value=[row, bad]):
+                    report = triage()
+                    self.assertEqual(report["priority"], "verify telemetry")
+                    self.assertIsNone(report["windows"][1]["duration"])
+                    json.dumps(report, allow_nan=False)
+
+        missing = {"start": "sample", "calls": 500, "errors": 1}
+        self.assertEqual(classify(missing)["signals"], ["quality"])
+        with patch("cloud_ops.collect", return_value=[row, missing]):
+            self.assertIsNone(triage()["windows"][1]["duration"])
+
+    def test_large_finite_metrics_keep_error_rate_bounded(self):
+        row = dict(calls=1e308, errors=1e308, duration=250)
+        self.assertEqual(classify(row), {"signals": ["errors"], "error_pct": 100.0})
 
     @patch.dict(os.environ, {}, clear=True)
     def test_closed_by_default(self):
