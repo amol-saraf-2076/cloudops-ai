@@ -1,0 +1,27 @@
+name: Offline verification
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+      OPS_ENABLE_CLOUDWATCH: "0"
+      OPS_ENABLE_BEDROCK: "0"
+      OPS_ENABLE_MCP_LIVE: "0"
+      OPS_MCP_LIVE_LIMIT: "0"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Python regression tests
+        run: python -m unittest -v test_cloud_ops test_advisory
+      - name: JavaScript regression tests
+        run: node --test test_finops.js test_incident.js
